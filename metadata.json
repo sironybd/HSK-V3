@@ -1,0 +1,6 @@
+{
+  "name": "HSK 3.0 Archive",
+  "description": "A clean, GitHub-friendly digital archive for HSK 3.0 Levels 1 to 4 with synchronized audio playback, interactive PDF companion reading, searchable vocabulary, and downloadable study packs.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

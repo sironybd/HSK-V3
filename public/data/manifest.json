@@ -1,0 +1,46 @@
+{
+  "archiveName": "HSK 3.0 Archive",
+  "standard": "International Chinese Language Education Chinese Proficiency Grading Standards (HSK 3.0)",
+  "levels": [
+    {
+      "level": 1,
+      "wordsCumulative": 300,
+      "recognitionCharacters": 246,
+      "handwritingCharacters": 0,
+      "grammarPoints": 70,
+      "audioDirectory": "./audio/hsk1/",
+      "pdfDirectory": "./pdfs/hsk1/",
+      "dataFile": "./data/hsk1.json"
+    },
+    {
+      "level": 2,
+      "wordsCumulative": 500,
+      "recognitionCharacters": 371,
+      "handwritingCharacters": 100,
+      "grammarPoints": 78,
+      "audioDirectory": "./audio/hsk2/",
+      "pdfDirectory": "./pdfs/hsk2/",
+      "dataFile": "./data/hsk2.json"
+    },
+    {
+      "level": 3,
+      "wordsCumulative": 1000,
+      "recognitionCharacters": 655,
+      "handwritingCharacters": 250,
+      "grammarPoints": 96,
+      "audioDirectory": "./audio/hsk3/",
+      "pdfDirectory": "./pdfs/hsk3/",
+      "dataFile": "./data/hsk3.json"
+    },
+    {
+      "level": 4,
+      "wordsCumulative": 2000,
+      "recognitionCharacters": 1096,
+      "handwritingCharacters": 400,
+      "grammarPoints": 95,
+      "audioDirectory": "./audio/hsk4/",
+      "pdfDirectory": "./pdfs/hsk4/",
+      "dataFile": "./data/hsk4.json"
+    }
+  ]
+}
