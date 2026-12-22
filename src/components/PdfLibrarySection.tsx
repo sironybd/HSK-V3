@@ -6,24 +6,33 @@ interface PdfLibrarySectionProps {
   onOpenPdf: (doc: ArchivePdf) => void;
 }
 
-const GROUP_META: { level: 1 | 2 | 3 | 0; title: string; subtitle: string }[] = [
-  { level: 1, title: 'HSK Level 1', subtitle: 'Workbook answer key and writing notebook' },
-  { level: 2, title: 'HSK Level 2', subtitle: 'Workbook answer key and writing notebook' },
-  { level: 3, title: 'HSK Level 3', subtitle: 'Workbook answer key and writing notebook' },
+const GROUP_META: { level: 1 | 2 | 3 | 4 | 0; title: string; subtitle: string }[] = [
+  { level: 1, title: 'HSK Level 1', subtitle: 'Textbooks, workbooks, answers, and writing notebook' },
+  { level: 2, title: 'HSK Level 2', subtitle: 'Textbooks, workbooks, answers, and writing notebook' },
+  { level: 3, title: 'HSK Level 3', subtitle: 'Textbooks, workbooks, answers, and writing notebook' },
+  { level: 4, title: 'HSK Level 4', subtitle: 'Textbooks, workbooks, and study documents' },
   { level: 0, title: 'General Practice', subtitle: 'Shared writing grid template across levels' },
 ];
 
 export function PdfLibrarySection({ onOpenPdf }: PdfLibrarySectionProps) {
-  const [filterLevel, setFilterLevel] = useState<'all' | 1 | 2 | 3 | 0>('all');
+  const [filterLevel, setFilterLevel] = useState<'all' | 1 | 2 | 3 | 4 | 0>('all');
+
+  const availableLevels = useMemo(() => {
+    const present = new Set(ARCHIVE.pdfDocs.map((d) => d.level));
+    return GROUP_META.filter((g) => present.has(g.level));
+  }, []);
 
   const visibleGroups = useMemo(() => {
-    return GROUP_META.filter((g) => filterLevel === 'all' || g.level === filterLevel)
+    return availableLevels
+      .filter((g) => filterLevel === 'all' || g.level === filterLevel)
       .map((g) => ({
         ...g,
         docs: ARCHIVE.pdfDocs.filter((d) => d.level === g.level),
       }))
       .filter((g) => g.docs.length > 0);
-  }, [filterLevel]);
+  }, [availableLevels, filterLevel]);
+
+  const hasHsk4Pdfs = ARCHIVE.pdfDocs.some((d) => d.level === 4);
 
   return (
     <section id="pdfs" className="py-14 lg:py-20 bg-white">
@@ -32,29 +41,34 @@ export function PdfLibrarySection({ onOpenPdf }: PdfLibrarySectionProps) {
           <div>
             <p className="text-xs font-mono text-[#6B7280]">PDF Documents by Level</p>
             <h2 className="mt-2 font-serif text-2xl sm:text-3xl font-medium text-[#111827]">
-              Workbook answers &amp; writing notebooks
+              Textbooks, workbooks &amp; writing PDFs
             </h2>
           </div>
 
           <div className="inline-flex flex-wrap items-center gap-1 p-1 bg-[#EFF1F4] rounded-md w-fit">
-            {([
-              ['all', 'All Levels'],
-              [1, 'HSK 1'],
-              [2, 'HSK 2'],
-              [3, 'HSK 3'],
-              [0, 'Practice'],
-            ] as const).map(([val, label]) => (
+            <button
+              type="button"
+              onClick={() => setFilterLevel('all')}
+              className={`px-3 py-1.5 text-xs font-medium rounded transition-colors whitespace-nowrap ${
+                filterLevel === 'all'
+                  ? 'bg-white text-[#111827] shadow-xs'
+                  : 'text-[#4B5563] hover:text-[#111827]'
+              }`}
+            >
+              All Levels
+            </button>
+            {availableLevels.map((group) => (
               <button
-                key={String(val)}
+                key={group.level}
                 type="button"
-                onClick={() => setFilterLevel(val)}
+                onClick={() => setFilterLevel(group.level)}
                 className={`px-3 py-1.5 text-xs font-medium rounded transition-colors whitespace-nowrap ${
-                  filterLevel === val
+                  filterLevel === group.level
                     ? 'bg-white text-[#111827] shadow-xs'
                     : 'text-[#4B5563] hover:text-[#111827]'
                 }`}
               >
-                {label}
+                {group.level === 0 ? 'Practice' : `HSK ${group.level}`}
               </button>
             ))}
           </div>
@@ -122,9 +136,11 @@ export function PdfLibrarySection({ onOpenPdf }: PdfLibrarySectionProps) {
           ))}
         </div>
 
-        <p className="mt-6 text-xs text-[#6B7280]">
-          HSK Level 4 currently includes textbook listening audio only (Part A and Part B).
-        </p>
+        {!hasHsk4Pdfs && (
+          <p className="mt-6 text-xs text-[#6B7280]">
+            HSK Level 4 textbook and workbook PDFs will appear here automatically once added to <code className="font-mono text-[#374151]">HSK 3.0/HSK 4/</code>.
+          </p>
+        )}
       </div>
     </section>
   );

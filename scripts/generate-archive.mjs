@@ -32,28 +32,82 @@ function formatBytes(bytes) {
   return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 }
 
-function cleanPdfTitle(fileName, level) {
-  const lower = fileName.toLowerCase();
-  if (lower.includes('workbook') && lower.includes('answer')) {
-    return `HSK ${level} Workbook Answer Key`;
-  }
-  if (lower.includes('workbok') && lower.includes('answer')) {
-    return `HSK ${level} Workbook Answer Key`;
-  }
-  if (lower.includes('writing') && lower.includes('sample')) {
-    return 'Writing Practice Grid Sample';
-  }
-  if (lower.includes('writing') && lower.includes('notebook')) {
-    return `HSK ${level} Writing Practice Notebook`;
-  }
-  return fileName.replace(/\.pdf$/i, '').replace(/[-_]+/g, ' ');
-}
-
 function getPdfCategory(fileName) {
   const lower = fileName.toLowerCase();
   if (lower.includes('answer')) return 'Answer Key';
   if (lower.includes('sample')) return 'Template';
-  return 'Writing Notebook';
+  if (lower.includes('writing') && lower.includes('notebook')) return 'Writing Notebook';
+  if (lower.includes('work') && lower.includes('book')) return 'Workbook';
+  if (lower.includes('textbook') || lower.includes('text book') || lower.includes('course')) {
+    return 'Textbook';
+  }
+  return 'Document';
+}
+
+function getPdfSortRank(category) {
+  const ranks = {
+    Textbook: 0,
+    Workbook: 1,
+    'Answer Key': 2,
+    'Writing Notebook': 3,
+    Template: 4,
+    Document: 5,
+  };
+  return ranks[category] ?? 9;
+}
+
+function detectPartLabel(fileName) {
+  const lower = fileName.toLowerCase();
+  if (
+    fileName.includes('上') ||
+    /(?:part[\s_-]*a|vol(?:ume)?[\s_-]*1|book[\s_-]*1|4[\s_-]*a)\b/i.test(lower) ||
+    /[-_\s]1\b/.test(lower.replace(/hsk[-_\s]*[1-4]/gi, ''))
+  ) {
+    return ' (Part A)';
+  }
+  if (
+    fileName.includes('下') ||
+    /(?:part[\s_-]*b|vol(?:ume)?[\s_-]*2|book[\s_-]*2|4[\s_-]*b)\b/i.test(lower) ||
+    /[-_\s]2\b/.test(lower.replace(/hsk[-_\s]*[1-4]/gi, ''))
+  ) {
+    return ' (Part B)';
+  }
+  return '';
+}
+
+function cleanPdfTitle(fileName, level) {
+  const lower = fileName.toLowerCase();
+  const baseNoExt = fileName.replace(/\.pdf$/i, '').trim();
+  const category = getPdfCategory(fileName);
+  const partSuffix = level === 4 ? detectPartLabel(baseNoExt) : '';
+
+  if (category === 'Answer Key') {
+    return level > 0 ? `HSK ${level} Workbook Answer Key${partSuffix}` : baseNoExt.replace(/[-_]+/g, ' ');
+  }
+  if (category === 'Template') {
+    return 'Writing Practice Grid Sample';
+  }
+  if (category === 'Writing Notebook') {
+    return level > 0 ? `HSK ${level} Writing Practice Notebook${partSuffix}` : baseNoExt.replace(/[-_]+/g, ' ');
+  }
+  if (category === 'Workbook') {
+    return level > 0 ? `HSK ${level} Workbook${partSuffix}` : baseNoExt.replace(/[-_]+/g, ' ');
+  }
+  if (category === 'Textbook') {
+    if (lower.includes('course')) {
+      return level > 0 ? `HSK ${level} Coursebook${partSuffix}` : baseNoExt.replace(/[-_]+/g, ' ');
+    }
+    return level > 0 ? `HSK ${level} Textbook${partSuffix}` : baseNoExt.replace(/[-_]+/g, ' ');
+  }
+  return baseNoExt.replace(/[-_]+/g, ' ').replace(/\s+/g, ' ').trim();
+}
+
+function detectLevelFromPath(relPath) {
+  const firstSegment = relPath.split(path.sep)[0] || '';
+  const match = firstSegment.match(/hsk[\s_-]*([1-4])/i);
+  if (match) return Number(match[1]);
+  const fullMatch = relPath.match(/\bhsk[\s_-]*([1-4])\b/i);
+  return fullMatch ? Number(fullMatch[1]) : 0;
 }
 
 function parseTrackMeta(relPath) {
@@ -61,11 +115,7 @@ function parseTrackMeta(relPath) {
   const fileName = parts[parts.length - 1];
   const joined = relPath;
 
-  let level = 0;
-  if (joined.startsWith('HSK 1/')) level = 1;
-  else if (joined.startsWith('HSK 2/')) level = 2;
-  else if (joined.startsWith('HSK 3/')) level = 3;
-  else if (joined.startsWith('HSK 4/')) level = 4;
+  const level = detectLevelFromPath(relPath);
 
   let collection = 'textbook';
   let collectionLabel = 'Textbook Audio';
@@ -127,7 +177,16 @@ function parseTrackMeta(relPath) {
 }
 
 function buildArchive() {
+  const srcJson = path.join(ROOT, 'src', 'data', 'archive-index.json');
   const files = walk(SOURCE_DIR);
+  if (files.length === 0 && fs.existsSync(srcJson)) {
+    console.warn(
+      'HSK 3.0 directory was not found or is empty; keeping existing archive-index.json.'
+    );
+    fs.mkdirSync(path.dirname(OUT_JSON), { recursive: true });
+    fs.copyFileSync(srcJson, OUT_JSON);
+    return;
+  }
   const audioTracks = [];
   const pdfDocs = [];
 
@@ -162,16 +221,13 @@ function buildArchive() {
     } else if (ext === '.pdf') {
       const parts = f.rel.split(path.sep);
       const fileName = parts[parts.length - 1];
-      let level = 0;
-      if (f.rel.startsWith('HSK 1/')) level = 1;
-      else if (f.rel.startsWith('HSK 2/')) level = 2;
-      else if (f.rel.startsWith('HSK 3/')) level = 3;
-      else if (f.rel.startsWith('HSK 4/')) level = 4;
+      const level = detectLevelFromPath(f.rel);
+      const category = getPdfCategory(fileName);
 
       pdfDocs.push({
         id: `pdf-${idBase}`,
         level,
-        category: getPdfCategory(fileName),
+        category,
         title: cleanPdfTitle(fileName, level),
         fileName,
         relativePath: `HSK 3.0/${parts.join('/')}`,
@@ -196,6 +252,8 @@ function buildArchive() {
     const la = a.level === 0 ? 99 : a.level;
     const lb = b.level === 0 ? 99 : b.level;
     if (la !== lb) return la - lb;
+    const rankDiff = getPdfSortRank(a.category) - getPdfSortRank(b.category);
+    if (rankDiff !== 0) return rankDiff;
     return a.title.localeCompare(b.title);
   });
 
@@ -270,7 +328,6 @@ function buildArchive() {
   fs.mkdirSync(path.dirname(OUT_JSON), { recursive: true });
   fs.writeFileSync(OUT_JSON, serialized, 'utf8');
 
-  const srcJson = path.join(ROOT, 'src', 'data', 'archive-index.json');
   fs.mkdirSync(path.dirname(srcJson), { recursive: true });
   fs.writeFileSync(srcJson, serialized, 'utf8');
 
