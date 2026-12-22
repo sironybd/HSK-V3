@@ -1,21 +1,9 @@
-# HSK 3.0 Archive — Static Assets Directory
+# HSK 3.0 Archive — GitHub Pages Static Hosting
 
-Drop your own official or self-recorded HSK 3.0 audio and PDF files into these folders when hosting on GitHub Pages:
+This static site indexes and serves all **580 files** (573 MP3 tracks and 7 PDFs, 675.1 MB) from the top-level `HSK 3.0/` directory.
 
-```text
-public/
-  data/
-    manifest.json
-  audio/
-    hsk1/  -> hsk1-unit-01.mp3, hsk1-unit-02.mp3, ...
-    hsk2/  -> hsk2-unit-01.mp3, hsk2-unit-02.mp3, ...
-    hsk3/  -> hsk3-unit-01.mp3, hsk3-unit-02.mp3, ...
-    hsk4/  -> hsk4-unit-01.mp3, hsk4-unit-02.mp3, ...
-  pdfs/
-    hsk1/  -> hsk1-unit-01.pdf, hsk1-unit-02.pdf, ...
-    hsk2/  -> hsk2-unit-01.pdf, hsk2-unit-02.pdf, ...
-    hsk3/  -> hsk3-unit-01.pdf, hsk3-unit-02.pdf, ...
-    hsk4/  -> hsk4-unit-01.pdf, hsk4-unit-02.pdf, ...
-```
-
-When an `audioUrl` or `pdfUrl` is added to a lesson record in `src/data/lessons.ts`, the archive player streams and downloads that file natively. Without external media files, the built-in Mandarin speech reader and printable A4 companion booklets work immediately in the browser.
+## How builds work
+1. `npm run build` runs `scripts/generate-archive.mjs` to scan `HSK 3.0/` and generate `public/data/archive-index.json` + `src/data/archive-index.json`.
+2. Vite builds the site with `base: './'` (safe for `https://<user>.github.io/<repo>/` subpaths) and copies/links `HSK 3.0/` into `dist/HSK 3.0/`.
+3. `public/.nojekyll` prevents GitHub Pages from ignoring files or directories.
+4. `.github/workflows/pages.yml` automatically deploys `dist/` on pushes to `main`.

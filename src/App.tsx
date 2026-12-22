@@ -5,24 +5,23 @@
 
 import { useEffect, useState } from 'react';
 import { AudioDock } from './components/AudioDock';
-import { AudioPdfLibrary } from './components/AudioPdfLibrary';
-import { DownloadModal } from './components/DownloadModal';
+import { AudioLibrarySection } from './components/AudioLibrarySection';
 import { Footer } from './components/Footer';
 import { Header } from './components/Header';
 import { HeroSection } from './components/HeroSection';
+import { HskIntroSection } from './components/HskIntroSection';
 import { LevelsOverview } from './components/LevelsOverview';
-import { PdfReaderModal } from './components/PdfReaderModal';
-import { RepositorySection } from './components/RepositorySection';
-import { VocabularyExplorer } from './components/VocabularyExplorer';
-import type { HskLevelNumber, LessonPack } from './data/types';
-import { useAudioPlayer } from './utils/audioEngine';
+import { PdfLibrarySection } from './components/PdfLibrarySection';
+import { PdfViewerModal } from './components/PdfViewerModal';
+import type { ArchivePdf } from './data/archive';
+import type { HskLevelNumber } from './data/types';
+import { useMp3Player } from './utils/mp3Player';
 
-const LESSON_BOOKMARKS_KEY = 'hsk3_archive_saved_lessons';
-const WORD_BOOKMARKS_KEY = 'hsk3_archive_saved_words';
+const SAVED_TRACKS_KEY = 'hsk3_archive_saved_mp3_ids';
 
-function loadSavedIds(key: string): string[] {
+function loadSavedIds(): string[] {
   try {
-    const raw = window.localStorage.getItem(key);
+    const raw = window.localStorage.getItem(SAVED_TRACKS_KEY);
     const parsed = raw ? JSON.parse(raw) : [];
     return Array.isArray(parsed) ? parsed.filter((v): v is string => typeof v === 'string') : [];
   } catch {
@@ -31,50 +30,29 @@ function loadSavedIds(key: string): string[] {
 }
 
 export default function App() {
-  const [levelFilter, setLevelFilter] = useState<HskLevelNumber | 'all'>('all');
-  const [readerLesson, setReaderLesson] = useState<LessonPack | null>(null);
-  const [downloadsOpen, setDownloadsOpen] = useState(false);
+  const [activeLevel, setActiveLevel] = useState<HskLevelNumber>(1);
+  const [activePdf, setActivePdf] = useState<ArchivePdf | null>(null);
+  const [savedTrackIds, setSavedTrackIds] = useState<string[]>(loadSavedIds);
 
-  const [savedLessonIds, setSavedLessonIds] = useState<string[]>(() =>
-    loadSavedIds(LESSON_BOOKMARKS_KEY)
-  );
-  const [savedWordIds, setSavedWordIds] = useState<string[]>(() =>
-    loadSavedIds(WORD_BOOKMARKS_KEY)
-  );
-
-  const player = useAudioPlayer();
+  const player = useMp3Player();
 
   useEffect(() => {
     try {
-      window.localStorage.setItem(LESSON_BOOKMARKS_KEY, JSON.stringify(savedLessonIds));
+      window.localStorage.setItem(SAVED_TRACKS_KEY, JSON.stringify(savedTrackIds));
     } catch {
-      // Ignore storage quota errors
+      // Ignore storage quota issues
     }
-  }, [savedLessonIds]);
+  }, [savedTrackIds]);
 
-  useEffect(() => {
-    try {
-      window.localStorage.setItem(WORD_BOOKMARKS_KEY, JSON.stringify(savedWordIds));
-    } catch {
-      // Ignore storage quota errors
-    }
-  }, [savedWordIds]);
-
-  const toggleLessonBookmark = (id: string) => {
-    setSavedLessonIds((prev) =>
+  const toggleSaveTrack = (id: string) => {
+    setSavedTrackIds((prev) =>
       prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
     );
   };
 
-  const toggleWordBookmark = (id: string) => {
-    setSavedWordIds((prev) =>
-      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
-    );
-  };
-
-  const handleSelectLevelCard = (level: HskLevelNumber) => {
-    setLevelFilter(level);
-    const el = document.getElementById('library');
+  const handleSelectLevel = (level: HskLevelNumber) => {
+    setActiveLevel(level);
+    const el = document.getElementById('audio');
     if (el) {
       el.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
@@ -82,50 +60,28 @@ export default function App() {
 
   return (
     <div className="min-h-screen flex flex-col bg-[#F6F7F8] text-[#111827]">
-      <Header onOpenDownloads={() => setDownloadsOpen(true)} />
+      <Header />
 
-      <main className={`flex-1 ${player.activeLesson && !readerLesson ? 'pb-16' : ''}`}>
+      <main className={`flex-1 ${player.activeTrack ? 'pb-20' : ''}`}>
         <HeroSection />
-
-        <LevelsOverview
-          activeLevelFilter={levelFilter}
-          onSelectLevel={handleSelectLevelCard}
-        />
-
-        <AudioPdfLibrary
-          levelFilter={levelFilter}
-          onLevelFilterChange={setLevelFilter}
+        <HskIntroSection />
+        <LevelsOverview activeLevel={activeLevel} onSelectLevel={handleSelectLevel} />
+        <AudioLibrarySection
+          activeLevel={activeLevel}
+          onLevelChange={setActiveLevel}
           player={player}
-          bookmarkedIds={savedLessonIds}
-          onToggleBookmark={toggleLessonBookmark}
-          onOpenReader={setReaderLesson}
+          savedTrackIds={savedTrackIds}
+          onToggleSaveTrack={toggleSaveTrack}
+          onOpenPdf={setActivePdf}
         />
-
-        <VocabularyExplorer
-          bookmarkedWordIds={savedWordIds}
-          onToggleBookmarkWord={toggleWordBookmark}
-        />
-
-        <RepositorySection />
+        <PdfLibrarySection onOpenPdf={setActivePdf} />
       </main>
 
       <Footer />
 
-      {player.activeLesson && !readerLesson && (
-        <AudioDock player={player} onOpenReader={setReaderLesson} />
-      )}
+      {player.activeTrack && <AudioDock player={player} />}
 
-      {readerLesson && (
-        <PdfReaderModal
-          lesson={readerLesson}
-          player={player}
-          isBookmarked={savedLessonIds.includes(readerLesson.id)}
-          onToggleBookmark={toggleLessonBookmark}
-          onClose={() => setReaderLesson(null)}
-        />
-      )}
-
-      {downloadsOpen && <DownloadModal onClose={() => setDownloadsOpen(false)} />}
+      {activePdf && <PdfViewerModal doc={activePdf} onClose={() => setActivePdf(null)} />}
     </div>
   );
 }
