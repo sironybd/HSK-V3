@@ -34,11 +34,19 @@ function formatBytes(bytes) {
 
 function getPdfCategory(fileName) {
   const lower = fileName.toLowerCase();
-  if (lower.includes('answer')) return 'Answer Key';
+  if (lower.includes('answer') || fileName.includes('答案')) return 'Answer Key';
   if (lower.includes('sample')) return 'Template';
   if (lower.includes('writing') && lower.includes('notebook')) return 'Writing Notebook';
-  if (lower.includes('work') && lower.includes('book')) return 'Workbook';
-  if (lower.includes('textbook') || lower.includes('text book') || lower.includes('course')) {
+  if ((lower.includes('work') && lower.includes('book')) || fileName.includes('练习册')) {
+    return 'Workbook';
+  }
+  if (
+    lower.includes('textbook') ||
+    lower.includes('text book') ||
+    lower.includes('course') ||
+    fileName.includes('教程') ||
+    fileName.includes('课本')
+  ) {
     return 'Textbook';
   }
   return 'Document';
